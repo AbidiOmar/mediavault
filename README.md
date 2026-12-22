@@ -32,7 +32,7 @@ With an empty library the app shows example entries, so you can look around befo
 You need Docker with the Compose plugin.
 
 ```sh
-git clone https://github.com/YOUR-NAME/mediavault.git
+git clone https://github.com/AbidiOmar/mediavault.git
 cd mediavault
 cp .env.example .env
 docker compose up -d --build
