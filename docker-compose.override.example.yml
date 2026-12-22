@@ -1,0 +1,11 @@
+# Personal tweaks live in docker-compose.override.yml, which Compose reads automatically and git ignores.
+# Copy this file to docker-compose.override.yml and edit. Example: put MediaVault and ntfy on a network that already exists
+# (created once with `docker network create mvnet`), so other containers such as Uptime Kuma or Ollama can reach them.
+services:
+  mediavault:
+    networks: [default, mvnet]
+  ntfy:
+    networks: [default, mvnet]
+networks:
+  mvnet:
+    external: true

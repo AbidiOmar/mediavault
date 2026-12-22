@@ -1,0 +1,10 @@
+[Unit]
+Description=MediaVault offsite backup (restic)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Adjust the path (and add User=you if the files are yours rather than root's):
+ExecStart=/path/to/mediavault/backup/mv-backup.sh
+Nice=10

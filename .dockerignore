@@ -1,0 +1,8 @@
+data/
+backup/
+ntfy/
+__pycache__/
+*.bak
+*.zip
+.env
+.git

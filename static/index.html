@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MediaVault</title>
+<script src="/theme.js"></script>
+<style>
+/* loading skeleton: plain inline styles, so it can be drawn before anything else has arrived */
+#boot{position:fixed;inset:0;z-index:999;background:#d3cfb8;color:#4f4c40;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px;font:14px system-ui,sans-serif}
+#boot i{display:block;height:18px;margin-bottom:14px;background:currentColor;opacity:.16;animation:mvskel 1.2s ease-in-out infinite alternate}
+#boot i.t{width:45%;height:30px}#boot i.c{height:120px}
+#boot .late{opacity:0;animation:mvlate 0s 8s forwards}
+@media(prefers-color-scheme:dark){#boot{background:#2b2924;color:#b6b29e}}
+html[data-theme="light"] #boot{background:#d3cfb8;color:#4f4c40}
+html[data-theme="dark"] #boot{background:#2b2924;color:#b6b29e}
+html[data-skin="sig"] #boot{background:#0c0d10;color:#b0b3b8}
+html[data-skin="fata"] #boot{background:#15100e;color:#beb29b}
+body:has(#view:not(:empty)) #boot{display:none}
+@keyframes mvskel{to{opacity:.07}}
+@keyframes mvlate{to{opacity:1}}
+</style>
+
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAADdUlEQVR42rWWXW8bRRSGz5xdr6def4D6M7gJSAlUqpQ7iIRCCrSgqImbOG1p4xAUcQMS5TegwGUVqWs1oTihdiqEhVKBQFy0WFRrNy79CYRW8ezKEbvrmeFiqD9KGo+Fund7duZ5551zZueQ+r0KPM8HhxotpZRSPi8BKaVlWfG4BQD6KroCQoh0OlXerlxziradUGZ0Jpr69FLp+xs3tjnnMdPMZs+0WgdSSkLI/xX4l16uOE7RthOIWCpXAEBTA4eiAwDn/KnI0XuFQ9EBgBAipdTXMIeih2EoJVhWDADU14F7hZp0Qojn+W9NvpGdPd1qHahV6/gw9emnpiZmZ0+bptFuc6dQtO1ER+MIH6YmfXLy9aWl3Nraxn6TfbzyAYC8VthMamiYuvT8/PXrW98UtzkXViyWz89LAEdDw1i8NKNDX9+46Tibtp04dozWag3G/IXcNCJWq67KOaVxt9YIgnB0dCSKIjW9KyClzGTS5f6a8Tx/ampi+cOF9fVvHWczmUyodVBK6/UHjPkXzp810Lhz914sFiOkqzE29nK73e46UH+xra3v1jdu9lbkO2+/OT/3fqFQ3Pi61FsnUkpK6e7uw70/H83OvJtKJ123oc4HpbR+/w+P+SMjL6nB3TJlns85R8QnFMhkUoZh7DdZb7z3uO03GQC8kEl3kqriTeZ1xhqLl2YIIUKI1159Jfg7cN1dSikAGAYq7xcvzjDm1WoNSqnSMAyDMe/kybErn638+NOvq6tXDcNERBUfHz/x0fKCEFwISQjp5iAMo9HRkSAI3VqD0jgAWJZVrbqIJJebZsyv1x9QShFR0T/9ZPn27V++/GrNsizDQBUfHz+RX5yLorYQoi/J6iWK/qsR+63qIuJCbpoxf/f+wyAI+ukxxGfS+8p0oMaF82f39h4dP/7i51dWdna06E8fNJWiVusgmz0DAKVyJZ1OSSmTdqJQ2ESCly+fA5A7Oz9r0vscDPRx5+7vqVRy76/HX6xejVuWDh0AyKFti6oW2044TrHjQwgpBCeEAJAjsqp1Hxy6V4hAiKG+atKPutHUBKVxamrC8/wOQp8+4NI/1AchRJ8+uKvo1ZAAt279IKXUp2u1LR2NuXPvRVHUbHpL+fkwjHToz6yiQ+sKkSCi+hNyrkXX7eye+ADOhRLTpA/dXfcWmObzDymC8nk6f8y4AAAAAElFTkSuQmCC">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E.b%7Bfill:%23d3cfb8%7D.d%7Bfill:%233b382f%7D.s%7Bstroke:%23d3cfb8%7D@media (prefers-color-scheme:dark)%7B.b%7Bfill:%232b2924%7D.d%7Bfill:%23d6d2bb%7D.s%7Bstroke:%232b2924%7D%7D%3C/style%3E%3Crect class='b' width='32' height='32'/%3E%3Cpath class='d' d='M16 3 29 16 16 29 3 16Z'/%3E%3Cpath class='s' d='M16 10 22 16 16 22 10 16Z' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="MediaVault">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#d3cfb8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2b2924" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css"> 
+</head>
+<body>
+<div id="boot" role="status"><i class="t"></i><i class="c"></i><i></i><i class="c"></i><p>Opening your library…</p><p class="late">Still loading. Check that Tailscale is connected.</p></div>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><i></i><span>MediaVault</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="nav navsheet" id="navSheet" aria-label="More views"></div>
+    <div class="sync" id="syncBox"><span class="dot" id="syncDot"></span><div><b id="syncT">Saved on this device</b><span id="syncS">Ready</span><span class="syncx" id="syncX"></span></div></div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <div><h1 id="title">Overview</h1><p id="sub"></p></div>
+      <div class="tools">
+        <button class="btn ghost" data-act="palette" aria-label="Search and commands">Search <kbd class="hk">Ctrl K</kbd></button>
+        <div class="tgrp" role="group" aria-label="Appearance"><select class="field" id="skinSel" aria-label="Theme style"><option value="nier">NieR</option><option value="sig">Signalis</option><option value="fata">Morgana</option></select>
+        <button class="btn ghost" data-act="theme" id="themeBtn" aria-label="Switch theme">Theme</button></div>
+        <button class="btn primary" data-act="add">+ Add title <kbd class="hk">N</kbd></button>
+      </div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="back" id="back">
+  <form class="drawer" id="form" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="dh"><h2 id="mTitle">Add a title</h2><button type="button" class="btn ghost" data-act="close" aria-label="Close">Close <kbd class="hk">Esc</kbd></button></div>
+    <div class="db">
+      <input type="hidden" id="fId"><input type="hidden" id="fSrc"><input type="hidden" id="fSrcId"><input type="hidden" id="fRefreshed">
+      <div class="f full"><label for="fTitle">Title *</label><input class="field" id="fTitle" required></div>
+      <div class="f full"><div class="tools"><button type="button" class="btn" data-act="lookup" id="lkBtn">Look up title</button><button type="button" class="btn" data-act="refresh-one" id="rfBtn" hidden>Refresh info</button><a class="btn" id="findCov" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=cover">Find cover ↗</a></div><span class="hint" id="afMsg"></span><div class="lookup" id="lookup" hidden></div></div>
+      <div class="f"><label for="fType">Type</label><select class="field" id="fType" style="width:100%"></select></div>
+      <div class="f"><label for="fStatus">Status</label><select class="field" id="fStatus" style="width:100%"></select></div>
+      <div class="f"><label for="fPlatform">Platform / source</label><input class="field" id="fPlatform" placeholder="Steam, Webtoon, Kindle"></div>
+      <div class="f"><label for="fGenres">Genres / tags (comma separated)</label><input class="field" id="fGenres" placeholder="Fantasy, Isekai"></div>
+      <div class="f"><label for="fStarted">Started (exact day)</label><input class="field" id="fStarted" type="text" data-date inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" autocomplete="off"><input class="field" id="fStartedApprox" placeholder="Approx: 2022, May 2022, Summer 2022, 2019-2021" style="margin-top:4px"><span class="hint">Approximate dates are understood by the statistics when you enter a year, month, season, quarter, early/mid/late year, or year range.</span></div>
+      <div class="f"><label for="fFinished">Finished / DNF (exact day)</label><input class="field" id="fFinished" type="text" data-date inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" autocomplete="off"><input class="field" id="fFinishedApprox" placeholder="Approx: 2022, May 2022, Late 2022, 2019-2021" style="margin-top:4px"><span class="hint">A year counts toward yearly totals; a month or season can also appear in the monthly chart.</span></div>
+      <div class="f"><label for="fProgress">Progress / length</label><input class="field" id="fProgress" placeholder="Ch 120 / 200, 41h"></div>
+      <div class="f"><label for="fTtb">Time to beat (hours)</label><input class="field" id="fTtb" type="number" min="0" step="0.5" placeholder="Games: filled by lookup"><span class="hint">Used for time estimates when no playtime is logged.</span></div>
+      <div class="f"><label for="fScore">Score / 10</label><input class="field" id="fScore" type="number" min="0" max="10" step="0.1"><span class="hint" id="fHint"></span></div>
+      <div class="f full"><label for="fLiked">What I liked</label><textarea class="field" id="fLiked"></textarea></div>
+      <div class="f full"><label for="fDisliked">What I disliked</label><textarea class="field" id="fDisliked"></textarea></div>
+      <div class="f full"><label for="fDrop">DNF / drop reason</label><textarea class="field" id="fDrop" style="min-height:48px"></textarea></div>
+      <div class="f"><label for="fRevisit">Revisit?</label><select class="field" id="fRevisit" style="width:100%"><option value="">Not set</option><option>Yes</option><option>Maybe</option><option>No</option></select></div>
+      <div class="f"><label for="fRecommend">Recommend?</label><select class="field" id="fRecommend" style="width:100%"><option value="">Not set</option><option>Yes</option><option>With caveats</option><option>No</option></select></div>
+      <div class="f"><label for="fRepeats">Replays / rewatches</label><input class="field" id="fRepeats" type="number" min="0" step="1" placeholder="0"></div>
+      <div class="f"><label for="fFranchise">Franchise / universe</label><input class="field" id="fFranchise"></div>
+      <div class="f"><label for="fRelated">Related title</label><input class="field" id="fRelated" placeholder="Prequel, sequel, adaptation of"></div>
+      <div class="f full"><label class="bulk-opt"><input type="checkbox" id="fFollow"> Follow for new sequels</label><span class="hint">Anime, manga and games. You get an alert here, and a phone notification if ntfy is set up.</span></div>
+      <div class="f full"><label for="fTags">Lists and tags</label><input class="field" id="fTags" list="tagList" placeholder="comfort anime, play with friends"><div class="tagpick" id="tagPick"></div><span class="hint">Your own lists. Separate with commas; tap a tag to add or remove it.</span></div>
+      <div class="f full"><label for="fNotes">Notes / review</label><textarea class="field" id="fNotes"></textarea></div>
+      <div class="f full"><label for="fCover">Cover image</label>
+        <div class="covrow"><div class="cover" id="covPrev" style="--h:230"></div>
+        <div><input type="file" id="fCover" accept="image/*"><div class="hint">Paste an image (Ctrl+V), drop one on this box, or choose a file. It is resized and kept in your library.</div>
+        <button type="button" class="btn ghost" data-act="cover-clear" style="padding:4px 8px;margin-top:4px">Remove cover</button></div></div></div>
+      <div class="f full"><span class="hint" id="fStamp"></span></div>
+    </div>
+    <div class="df"><button type="button" class="btn danger" data-act="delete" id="delBtn">Delete</button><div class="tools"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save title</button></div></div>
+  </form>
+</div>
+<div class="back" id="addBack">
+  <div class="drawer addsheet" role="dialog" aria-modal="true" aria-labelledby="addT">
+    <div class="dh"><h2 id="addT">Add a title</h2><button type="button" class="btn ghost" data-x2="close" aria-label="Close">Close <kbd class="hk">Esc</kbd></button></div>
+    <div class="db" id="addBody"></div>
+    <div class="df" id="addFoot"></div>
+  </div>
+</div>
+<div class="back" id="detBack">
+  <div class="drawer" id="detDrawer" role="dialog" aria-modal="true" aria-labelledby="detT">
+    <div class="dh"><h2 id="detT"></h2><button type="button" class="btn ghost" data-x2d="close" aria-label="Close">Close <kbd class="hk">Esc</kbd></button></div>
+    <div class="db" id="detBody"></div>
+    <div class="df" id="detFoot"></div>
+  </div>
+</div>
+<div class="back" id="bulkBack">
+  <form class="drawer" id="bulkForm" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+    <div class="dh"><h2 id="bulkTitle">Edit selected</h2><button type="button" class="btn ghost" data-act="bulk-close">Close <kbd class="hk">Esc</kbd></button></div>
+    <div class="db">
+      <div class="f full"><span class="hint" id="bulkSum"></span></div>
+      <div class="f"><label for="bStarted">Started (approx)</label><input class="field" id="bStarted" placeholder="2022, Summer 2022, 2019-2021"></div>
+      <div class="f"><label for="bFinished">Finished / DNF (approx)</label><input class="field" id="bFinished" placeholder="2022, Late 2022"></div>
+      <div class="f full"><label class="bulk-opt"><input type="checkbox" id="bSame" checked> Use the finished period for Started too, when Started is empty</label>
+        <label class="bulk-opt"><input type="checkbox" id="bSkip" checked> Skip titles that already have an exact date</label><span class="hint" id="bWarn"></span></div>
+      <div class="f"><label for="bStatus">Status</label><select class="field" id="bStatus" style="width:100%"></select></div>
+      <div class="f"><label for="bType">Type</label><select class="field" id="bType" style="width:100%"></select></div>
+      <div class="f"><label for="bPlatform">Platform / source</label><input class="field" id="bPlatform"></div>
+      <div class="f"><label for="bFranchise">Franchise / universe</label><input class="field" id="bFranchise"></div>
+      <div class="f"><label for="bTagAdd">Add to list or tag</label><input class="field" id="bTagAdd" list="tagList" placeholder="comfort anime"></div>
+      <div class="f"><label for="bTagDel">Remove tag</label><input class="field" id="bTagDel" list="tagList"></div>
+      <div class="f"><label for="bFollow">Follow for sequels</label><select class="field" id="bFollow" style="width:100%"><option value="">Keep as is</option><option value="1">Follow</option><option value="0">Unfollow</option></select></div>
+      <div class="f full"><span class="hint">Empty fields stay as they are. Approximate periods are read like in the normal form: a year, a month and year, a season, early/mid/late year, or a range. You can undo right after applying.</span></div>
+    </div>
+    <div class="df"><span></span><div class="tools"><button type="button" class="btn" data-act="bulk-close">Cancel</button><button type="submit" class="btn primary">Apply</button></div></div>
+  </form>
+</div>
+<div class="back" id="frBack" role="dialog" aria-modal="true" aria-labelledby="frTitle">
+  <div class="drawer">
+    <div class="dh"><h2 id="frTitle">Suggested franchises</h2><button type="button" class="btn ghost" data-act="fr-close">Close <kbd class="hk">Esc</kbd></button></div>
+    <div class="db"><div class="f full"><span class="hint">Titles that start with the same word are grouped. Untick wrong groups and rename the rest. Only titles without a franchise are changed, and you can undo.</span></div><div id="frList" class="f full" style="gap:12px"></div></div>
+    <div class="df"><span></span><div class="tools"><button type="button" class="btn" data-act="fr-close">Cancel</button><button type="button" class="btn primary" data-act="fr-apply">Apply checked</button></div></div>
+  </div>
+</div>
+<div class="sel-bar" id="selBar"><b id="selN">0 selected</b><button type="button" class="btn" data-act="sel-all">Select all shown</button><button type="button" class="btn" data-act="sel-none">Clear</button><button type="button" class="btn primary" id="selEdit" data-act="sel-edit">Edit selected</button><button type="button" class="btn danger" id="selDel" data-act="sel-del">Delete</button><button type="button" class="btn" data-act="selmode">Done</button></div>
+<datalist id="tagList"></datalist>
+<div class="back" id="dlgBack"><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT"></h3><div id="dlgBody"></div></div></div>
+<div class="back" id="palBack"><div class="pal" role="dialog" aria-modal="true" aria-label="Command palette"><input id="palIn" type="text" placeholder="Jump to a title, view or action" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list"><div id="palList" role="listbox"></div><div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd class="hk">Esc</kbd> close</span></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button id="toastB" hidden></button></div>
+
+<script src="/app.js"></script>
+<script src="/shell.js"></script>
+
+</body>
+</html>

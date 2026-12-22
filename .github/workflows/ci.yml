@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Lint the Python
+        run: |
+          pip install pyflakes
+          python3 -m pyflakes server.py tests/check.py
+      - name: Check the JavaScript parses
+        run: |
+          for f in static/app.js static/sw.js static/shell.js static/theme.js; do node --check "$f"; done
+      - name: Run the server checks
+        run: python3 tests/check.py

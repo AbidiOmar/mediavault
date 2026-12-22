@@ -1,0 +1,27 @@
+# Optional local AI: meaning search, recaps, "Ask", "Why it fits" and the chat assistant, all on your own machine.
+#   docker compose -f docker-compose.yml -f docker-compose.ai.yml up -d --build
+#   docker exec ollama ollama pull nomic-embed-text
+#   docker exec ollama ollama pull llama3.2:3b
+# Nothing leaves your machine. To switch it off again, start without this file and clear OLLAMA_URL.
+services:
+  ollama:
+    image: ollama/ollama:latest      # pin it by digest once it works: docker image inspect ollama/ollama:latest --format '{{index .RepoDigests 0}}'
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: "10m"       # how long a model stays loaded after its last use
+      OLLAMA_MAX_LOADED_MODELS: "2"  # the search model and the chat model together
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ./ollama:/root/.ollama
+    mem_limit: 3g
+    pids_limit: 200
+    security_opt: ["no-new-privileges:true"]
+    # With an NVIDIA graphics card and the NVIDIA Container Toolkit installed, uncomment:
+    # gpus: all
+  mediavault:
+    environment:
+      OLLAMA_URL: "http://ollama:11434"
+      CHAT_MODEL: "${CHAT_MODEL:-llama3.2:3b}"
+      # 0 keeps the small search model on the processor so the chat model has the whole graphics card.
+      EMBED_NUM_GPU: "${EMBED_NUM_GPU:-0}"
