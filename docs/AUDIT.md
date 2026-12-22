@@ -37,5 +37,4 @@ Scope: `server.py` (about 3,900 lines), the front end (`app.js`, `style.css`, `s
 | Log writes read the whole log | Saving a session or journal note scans the file for an existing id. Fine for thousands of rows; add an in-memory index only if the logs reach tens of thousands |
 | Functions replaced after they are defined | `setSync`, `offsiteStatus`, `exportX`, `paintCover`, `doFinish` and `palAll` are reassigned later in `app.js`. They work, but fold them in one at a time, each with a test |
 | Long request handlers | `do_GET`, `do_POST` and `do_PUT` are about 175, 225 and 98 lines. A table of routes would read better |
-| Not tried in a browser or with a screen reader | The Hall with real covers, the chat panel, the franchise hub, the map, and any assistive technology |
 | Import lookups | The AniList `idMal_in` query used by the MyAnimeList import has not been confirmed live, and imported games have no covers until the IGDB link is run in Discover |
