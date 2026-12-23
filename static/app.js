@@ -755,7 +755,8 @@ document.addEventListener('keydown',ev=>{
   else if(ev.key==='Escape'&&$('#navSheet').classList.contains('open')){closeNavSheet()}
 });
 /* a name from the address bar or from storage is only a view if VIEWS has it itself: '__proto__' and 'constructor' are not */
-function isView(v){return Object.prototype.hasOwnProperty.call(VIEWS,v)&&typeof VIEWS[v]==='function'}
+function viewMap(){return new Map(Object.entries(VIEWS))}   /* a Map, not a property lookup, so no name from outside can reach anything but a real view */
+function isView(v){return typeof viewMap().get(v)==='function'}
 function route(){
   let h=location.hash.slice(1);
   if(h==='add'){try{window.history.replaceState(null,'',location.pathname)}catch(e){}h='overview';setTimeout(()=>openAdd(),0)}  /* the home-screen "Add title" shortcut */
@@ -775,9 +776,9 @@ function route(){
 function render(){
   document.querySelectorAll('#nav a[data-nav],#navSheet a').forEach(a=>{if(a.dataset.nav===navOf(view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   {const mm=document.querySelector('[data-navmore]');if(mm){if(NAV_MAIN.includes(navOf(view)))mm.removeAttribute('aria-current');else mm.setAttribute('aria-current','page')}}
-  {const te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():INFO[view][0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof INFO[view][1]==='function'?INFO[view][1]():INFO[view][1]}
+  {const inf=new Map(Object.entries(INFO)).get(view)||['',''],te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():inf[0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof inf[1]==='function'?inf[1]():inf[1]}
   if(view!=='log'&&view!=='library'){selMode=false;sel.clear()}
-  $('#view').innerHTML=VIEWS[isView(view)?view:'overview']();xAfter();
+  $('#view').innerHTML=(viewMap().get(view)||VIEWS.overview)();xAfter();
   if(view==='log')fillLog();if(view==='library'){if(libMode()==='hall')fillRoom();else fillLib()}if(view==='discover')fillDiscover();if(view==='upcoming')fillUpcoming();if(view==='franchises')fillFranchises();if(view==='map')fillMap();if(view==='import')fillImp();if(view==='collection')fillCollection();if(view==='backup')offsiteStatus();refreshTagList();
   if(view!=='log'&&view!=='library')paintSel();
   themeLabel();

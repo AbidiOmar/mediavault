@@ -1,0 +1,52 @@
+diff --git docs/AUDIT.md docs/AUDIT.md
+index 66dcc91..4adbf10 100644
+--- docs/AUDIT.md
++++ docs/AUDIT.md
+@@ -51,7 +51,7 @@ GitHub's CodeQL reported nine alerts on the first public push. Each was checked
+ | Full SSRF in `fetch` | Not exploitable as reported: the URL must be https, on the allow-list (whole host names only), and every redirect is checked again | Added a second wall: the name must also resolve only to public addresses (never loopback, private, link-local or Tailscale space). CodeQL cannot see a custom allow-list, so it may keep the alert: dismiss it as a false positive and say why |
+ | HTTP response splitting in `_send` | No request-derived value reached a header: content types come from fixed tables or from file names that match a strict pattern | Every header name and value now has line breaks stripped |
+ | Polynomial regular expression (the `Accept-Encoding` q-value) | The pattern was anchored and not ambiguous, and header size is bounded | Replaced with plain parsing. A test sends 30,000 spaces and expects a quick answer |
+-| Unvalidated dynamic method call (`VIEWS[view]()`) | Real but minor: `#__proto__` in the address bar made the page fail to draw | Only views the object really owns are accepted, from the address bar and from saved settings |
++| Unvalidated dynamic method call (`VIEWS[view]()`, twice) | Real but minor: `#__proto__` in the address bar made the page fail to draw. The first fix checked the name in a helper function, which CodeQL cannot see through, so it raised the alert again on the changed line | Views are now looked up in a `Map` built from `VIEWS`, so a name from the address bar or from saved settings can only ever reach a real view |
+ | DOM text reinterpreted as HTML (the download helper) | False positive: the link's address is always a `blob:` URL from `URL.createObjectURL`, used with the `download` attribute, so no HTML is involved | None. Dismiss it as a false positive |
+ 
+ While re-running the front-end lint for this review, its undefined-name rule found a bug from the 20 December clean-up: a variable called `done` was removed because nothing read it, but `alLink` (the AniList linking tool) still incremented it, which would throw when it ran. The increment is gone too. ESLint now runs in CI (`eslint.config.mjs`), so an undefined name fails the build.
+diff --git docs/CHANGELOG.md docs/CHANGELOG.md
+index fe2d08c..20bfe73 100644
+--- docs/CHANGELOG.md
++++ docs/CHANGELOG.md
+@@ -3,7 +3,7 @@
+ Newest first. One line each. Add a line with every change you keep.
+ 
+ ## December 2026 (this round)
+-- Security fixes after the first CodeQL scan (`docs/AUDIT.md`): outbound requests must resolve to public addresses, path and snapshot names are matched whole and kept inside their folder, header values cannot carry line breaks, the `Accept-Encoding` check no longer uses a regular expression, an address like `#__proto__` no longer breaks the page, CI runs with read-only permissions. Also fixed a bug from the last clean-up (the AniList linking tool would have thrown) and added ESLint to CI.
++- Security fixes after the first CodeQL scan (`docs/AUDIT.md`): outbound requests must resolve to public addresses, path and snapshot names are matched whole and kept inside their folder, header values cannot carry line breaks, the `Accept-Encoding` check no longer uses a regular expression, an address like `#__proto__` no longer breaks the page (views are looked up in a `Map`), CI runs with read-only permissions. Also fixed a bug from the last clean-up (the AniList linking tool would have thrown) and added ESLint to CI.
+ - Public release preparation: a root README, licence, security policy and contributing guide; a generic `docker-compose.yml` (the ntfy and AI parts are optional); third-party notices with the bundled font and SheetJS licences; CI that runs the tests; personal paths and host names removed from the backup files and docs.
+ - Code audit (`docs/AUDIT.md`): the service worker's cover cache is capped at 1500 covers; two unescaped spots in the page are escaped; 16 new tests cover `/api/batch` and eight other local routes; dead Collections CSS, unused variables and a repeated guard call are removed; one input gained a label. The open items are listed in `docs/AUDIT.md`.
+ - Relationship map: the links between a franchise's titles drawn as a graph (circle colour = status, size = time logged, arrows from earlier work to later), with a list version underneath. Open it from a franchise card or from Related works on a title page. Built from the links stored in your library.
+diff --git static/app.js static/app.js
+index f998d50..e81bba0 100644
+--- static/app.js
++++ static/app.js
+@@ -755,7 +755,8 @@ document.addEventListener('keydown',ev=>{
+   else if(ev.key==='Escape'&&$('#navSheet').classList.contains('open')){closeNavSheet()}
+ });
+ /* a name from the address bar or from storage is only a view if VIEWS has it itself: '__proto__' and 'constructor' are not */
+-function isView(v){return Object.prototype.hasOwnProperty.call(VIEWS,v)&&typeof VIEWS[v]==='function'}
++function viewMap(){return new Map(Object.entries(VIEWS))}   /* a Map, not a property lookup, so no name from outside can reach anything but a real view */
++function isView(v){return typeof viewMap().get(v)==='function'}
+ function route(){
+   let h=location.hash.slice(1);
+   if(h==='add'){try{window.history.replaceState(null,'',location.pathname)}catch(e){}h='overview';setTimeout(()=>openAdd(),0)}  /* the home-screen "Add title" shortcut */
+@@ -775,9 +776,9 @@ function route(){
+ function render(){
+   document.querySelectorAll('#nav a[data-nav],#navSheet a').forEach(a=>{if(a.dataset.nav===navOf(view))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+   {const mm=document.querySelector('[data-navmore]');if(mm){if(NAV_MAIN.includes(navOf(view)))mm.removeAttribute('aria-current');else mm.setAttribute('aria-current','page')}}
+-  {const te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():INFO[view][0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof INFO[view][1]==='function'?INFO[view][1]():INFO[view][1]}
++  {const inf=new Map(Object.entries(INFO)).get(view)||['',''],te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():inf[0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof inf[1]==='function'?inf[1]():inf[1]}
+   if(view!=='log'&&view!=='library'){selMode=false;sel.clear()}
+-  $('#view').innerHTML=VIEWS[isView(view)?view:'overview']();xAfter();
++  $('#view').innerHTML=(viewMap().get(view)||VIEWS.overview)();xAfter();
+   if(view==='log')fillLog();if(view==='library'){if(libMode()==='hall')fillRoom();else fillLib()}if(view==='discover')fillDiscover();if(view==='upcoming')fillUpcoming();if(view==='franchises')fillFranchises();if(view==='map')fillMap();if(view==='import')fillImp();if(view==='collection')fillCollection();if(view==='backup')offsiteStatus();refreshTagList();
+   if(view!=='log'&&view!=='library')paintSel();
+   themeLabel();
