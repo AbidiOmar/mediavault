@@ -273,7 +273,7 @@ const asSettings=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 async function boot(){
   const th=lsGet('mv.theme');if(th)document.documentElement.dataset.theme=th;
   buildNav();buildForm();
-  {const s=lsGet('mv.start');if(!location.hash&&s&&s!=='overview'&&VIEWS[s])history.replaceState(null,'','#'+s)}
+  {const s=lsGet('mv.start');if(!location.hash&&s&&s!=='overview'&&isView(s))history.replaceState(null,'','#'+s)}
   let snap=null;try{snap=JSON.parse(lsGet('mv.snap'))}catch(e){}
   if(!Array.isArray(snap)||!snap.length)snap=null;
   /* show the saved copy straight away (not for the "Add title" shortcut, which opens a form) */
@@ -754,6 +754,8 @@ document.addEventListener('keydown',ev=>{
   if(m&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();m.click()}
   else if(ev.key==='Escape'&&$('#navSheet').classList.contains('open')){closeNavSheet()}
 });
+/* a name from the address bar or from storage is only a view if VIEWS has it itself: '__proto__' and 'constructor' are not */
+function isView(v){return Object.prototype.hasOwnProperty.call(VIEWS,v)&&typeof VIEWS[v]==='function'}
 function route(){
   let h=location.hash.slice(1);
   if(h==='add'){try{window.history.replaceState(null,'',location.pathname)}catch(e){}h='overview';setTimeout(()=>openAdd(),0)}  /* the home-screen "Add title" shortcut */
@@ -763,7 +765,7 @@ function route(){
   xSE='';xSAll=false;colArr=false;colPage=0;detId=null;if(h.indexOf('t/')===0){detId=decodeURIComponent(h.slice(2));h='title'}
   else if(h.indexOf('c/')===0){colId=decodeURIComponent(h.slice(2));colFrom=colId;h='collection'}
   if(h!=='collection'&&h!=='title'&&h!=='library')colFrom='';
-  view=VIEWS[h]?h:'overview';render();
+  view=isView(h)?h:'overview';render();
   if(xBack&&view===xBack.view){const y=xBack.y;xBack=null;requestAnimationFrame(()=>window.scrollTo(0,y))}else{if(view!=='title')xBack=null;if(view==='collection'||view==='collections')window.scrollTo(0,0)}
   if(view==='title')window.scrollTo(0,0);
   if(view==='insights'||view==='overview')histRefresh(false);
@@ -775,7 +777,7 @@ function render(){
   {const mm=document.querySelector('[data-navmore]');if(mm){if(NAV_MAIN.includes(navOf(view)))mm.removeAttribute('aria-current');else mm.setAttribute('aria-current','page')}}
   {const te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():INFO[view][0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof INFO[view][1]==='function'?INFO[view][1]():INFO[view][1]}
   if(view!=='log'&&view!=='library'){selMode=false;sel.clear()}
-  $('#view').innerHTML=VIEWS[view]();xAfter();
+  $('#view').innerHTML=VIEWS[isView(view)?view:'overview']();xAfter();
   if(view==='log')fillLog();if(view==='library'){if(libMode()==='hall')fillRoom();else fillLib()}if(view==='discover')fillDiscover();if(view==='upcoming')fillUpcoming();if(view==='franchises')fillFranchises();if(view==='map')fillMap();if(view==='import')fillImp();if(view==='collection')fillCollection();if(view==='backup')offsiteStatus();refreshTagList();
   if(view!=='log'&&view!=='library')paintSel();
   themeLabel();
@@ -1533,7 +1535,7 @@ async function alLink(){
     try{res=(await alCall('anilist/match',{items:chunk.map(e=>({k:e.id,title:e.title.replace(/^Example:\s*/i,''),kind:alKind(e)}))},m=>setMsg('lkMsg',m))).results||{}}
     catch(err){setMsg('lkMsg',alErr(err)+` ${ok} linked so far.`);disc.linking=false;{const b=$('[data-act="al-stop"]');if(b)b.hidden=true}return}
     const changed=[];
-    chunk.forEach(e=>{const b=pickAl(e,res[e.id]||[]);if(b){e.src='anilist';e.srcId=b.id;changed.push(e);ok++}else fail.push(e.title);done++});
+    chunk.forEach(e=>{const b=pickAl(e,res[e.id]||[]);if(b){e.src='anilist';e.srcId=b.id;changed.push(e);ok++}else fail.push(e.title)});
     if(changed.length)persistMany(changed,[],true);
   }}finally{disc.linking=false;{const b=$('[data-act="al-stop"]');if(b)b.hidden=true}}
   const summary=`${stopped?'Stopped':'Done'}: ${ok} linked${fail.length?`, ${fail.length} not matched (${fail.slice(0,6).join(', ')}${fail.length>6?', …':''}). Open one and use Look up title to link it by hand.`:'.'}`;

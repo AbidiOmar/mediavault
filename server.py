@@ -11,8 +11,10 @@ import base64
 import hmac
 import gzip
 import hashlib
+import ipaddress
 import html
 import json
+import socket
 import math
 import mimetypes
 import os
@@ -275,7 +277,7 @@ def _cover_ok(cv, i):
     if cv in ("", None) or cv == (STORE.get(i) or {}).get("cover"):
         return True
     return isinstance(cv, str) and (
-        (cv.startswith("/covers/") and bool(COVER_RE.match(cv[len("/covers/"):])))
+        (cv.startswith("/covers/") and bool(COVER_RE.fullmatch(cv[len("/covers/"):])))
         or cv.startswith("data:image/jpeg;base64,") or host_ok(cv))
 
 
@@ -687,9 +689,20 @@ def host_ok(url):
     return p.scheme == "https" and any(h == s or h.endswith("." + s) for s in ALLOWED)
 
 
+def host_public(url):
+    """True when every address the host name resolves to is a public one: never loopback, private, link-local or Tailscale space.
+    A second wall behind the allow-list, in case an allowed name were ever pointed at something inside."""
+    host = urllib.parse.urlparse(url).hostname or ""
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
+    except (OSError, ValueError):
+        return False
+
+
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not host_ok(newurl):
+        if not host_ok(newurl) or not host_public(newurl):
             raise urllib.error.URLError("redirect to a host that is not allowed")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -700,6 +713,8 @@ OPENER = urllib.request.build_opener(SafeRedirect)
 def fetch(url, data=None, headers=None, timeout=8, limit=2_000_000):
     if not host_ok(url):
         raise ValueError("host not allowed")
+    if not host_public(url):
+        raise ValueError("host does not resolve to a public address")
     req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})})
     with OPENER.open(req, timeout=timeout) as r:
         body = r.read(limit + 1)
@@ -1798,7 +1813,7 @@ def search(q, only=None):
 
 # ---------------------------------------------------------------- covers
 EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
-COVER_RE = re.compile(r"^[a-f0-9]{16}\.(jpg|png|webp|gif)$")
+COVER_RE = re.compile(r"[a-f0-9]{16}\.(jpg|png|webp|gif)")  # always used with fullmatch
 
 
 def cache_cover(url):
@@ -1833,8 +1848,8 @@ def cache_cover(url):
 def safe_child(base_dir, name):
     base = os.path.realpath(base_dir)
     target = os.path.realpath(os.path.join(base, name))
-    if os.path.commonpath([base, target]) != base:
-        return None
+    if not target.startswith(base + os.sep):
+        return None  # outside the folder, whatever the name did with ".." or links
     return target
 
 
@@ -1865,12 +1880,23 @@ STATIC = {  # path -> (file in static/, content type, cache policy)
 }
 
 
+def _hdr(v):
+    """A header value with any line break taken out, so nothing a request influences can start a new header."""
+    return str(v).replace("\r", "").replace("\n", "")
+
+
 def _accepts_gzip(header):
     """True when the Accept-Encoding header allows gzip (a q=0 entry refuses it)."""
     for part in (header or "").lower().split(","):
         name, _, params = part.partition(";")
         if name.strip() == "gzip":
-            return not re.match(r"\s*q=0(\.0*)?\s*$", params)
+            q = params.strip()
+            if q.startswith("q="):
+                try:
+                    return float(q[2:]) > 0  # q=0, q=0.0 and the like refuse gzip
+                except ValueError:
+                    pass
+            return True
     return False
 
 
@@ -2187,7 +2213,7 @@ def _server_stats():
     with LOCK:
         types = dict(collections.Counter(str(e.get("type") or "Other") for e in STORE.values()))
     try:
-        undos = sorted((n for n in os.listdir(BACKUPS) if n.startswith("before-restore-") and SNAP_NAME.match(n)), reverse=True)[:3]
+        undos = sorted((n for n in os.listdir(BACKUPS) if n.startswith("before-restore-") and SNAP_NAME.fullmatch(n)), reverse=True)[:3]
     except OSError:
         undos = []
     return {"ai": ai_status(), "trends": _json_or(TRENDS_FILE, {}), "undos": undos, "snapshots": snaps, "offsite": _json_or(OFFSITE, {}), "sent": _json_or(NOTIFY_FILE, {}), "types": types,
@@ -3122,14 +3148,15 @@ def _notify_loop():
 
 
 # ---------------------------------------------------------------- restore a daily snapshot
-SNAP_NAME = re.compile(r"^(library-\d{4}-\d{2}-\d{2}|before-restore-\d{8}-\d{6})\.json$")
+SNAP_NAME = re.compile(r"(library-\d{4}-\d{2}-\d{2}|before-restore-\d{8}-\d{6})\.json")  # always used with fullmatch
 
 
 def _snapshot_plan(name):
     """(entries in the snapshot by id, ids to bring back, ids to revert, ids added since). Caller holds LOCK."""
-    if not (isinstance(name, str) and SNAP_NAME.match(name)):
+    path = safe_child(BACKUPS, name) if isinstance(name, str) and SNAP_NAME.fullmatch(name) else None
+    if not path:
         raise ValueError("unknown snapshot")
-    with open(os.path.join(BACKUPS, name), encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         try:
             old = _parse_library(json.load(f))  # the same reader, and the same strictness, as at start-up
         except StoreError as ex:
@@ -3179,14 +3206,14 @@ class Handler(BaseHTTPRequestHandler):
                 body = gzip.compress(body, 6)
                 extra["Content-Encoding"] = "gzip"
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", _hdr(ctype))
         if code != 304:
             self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         for k, v in extra.items():
-            self.send_header(k, v)
+            self.send_header(_hdr(k), _hdr(v))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -3285,8 +3312,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, f.read(), found[1], {"Cache-Control": "public, max-age=86400"})  # the ?v= in the link changes with the file
             if p.startswith("/covers/"):
                 name = p[len("/covers/"):]
-                target = safe_child(COVERS, name)
-                if not COVER_RE.match(name) or not target or not os.path.isfile(target):
+                target = safe_child(COVERS, name) if COVER_RE.fullmatch(name) else None
+                if not target or not os.path.isfile(target):
                     return self._err(404, "not found")
                 with open(target, "rb") as f:
                     return self._send(200, f.read(), mimetypes.guess_type(name)[0] or "image/jpeg",

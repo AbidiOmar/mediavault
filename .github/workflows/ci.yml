@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,6 +22,10 @@ jobs:
         run: |
           pip install pyflakes
           python3 -m pyflakes server.py tests/check.py
+      - name: Lint the JavaScript
+        run: |
+          npm install --no-save eslint@9 globals
+          npx eslint static/app.js static/sw.js static/shell.js static/theme.js
       - name: Check the JavaScript parses
         run: |
           for f in static/app.js static/sw.js static/shell.js static/theme.js; do node --check "$f"; done

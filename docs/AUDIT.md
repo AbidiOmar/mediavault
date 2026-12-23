@@ -38,3 +38,19 @@ Scope: `server.py` (about 3,900 lines), the front end (`app.js`, `style.css`, `s
 | Functions replaced after they are defined | `setSync`, `offsiteStatus`, `exportX`, `paintCover`, `doFinish` and `palAll` are reassigned later in `app.js`. They work, but fold them in one at a time, each with a test |
 | Long request handlers | `do_GET`, `do_POST` and `do_PUT` are about 175, 225 and 98 lines. A table of routes would read better |
 | Import lookups | The AniList `idMal_in` query used by the MyAnimeList import has not been confirmed live, and imported games have no covers until the IGDB link is run in Discover |
+
+## CodeQL review, 21 December 2026
+
+GitHub's CodeQL reported nine alerts on the first public push. Each was checked against the code before anything was changed. Two are false positives, the rest were real but smaller than their labels, and all of them are now fixed or answered.
+
+| Alert | Verdict | What changed |
+| --- | --- | --- |
+| Workflow has no permissions (`ci.yml`) | Fair: least privilege is good practice | `permissions: contents: read` |
+| Path built from user input: snapshot open and the `/covers/` route (3 alerts) | The paths were already restricted: the name had to match a strict pattern and the resolved path had to stay inside the folder. The pattern used `$`, which also accepts a trailing newline, a harmless slip | Whole-name matching (`fullmatch`), and the containment check now sits in the helper that builds the path. Tests for newline and `..` names |
+| Full SSRF in `fetch` | Not exploitable as reported: the URL must be https, on the allow-list (whole host names only), and every redirect is checked again | Added a second wall: the name must also resolve only to public addresses (never loopback, private, link-local or Tailscale space). CodeQL cannot see a custom allow-list, so it may keep the alert: dismiss it as a false positive and say why |
+| HTTP response splitting in `_send` | No request-derived value reached a header: content types come from fixed tables or from file names that match a strict pattern | Every header name and value now has line breaks stripped |
+| Polynomial regular expression (the `Accept-Encoding` q-value) | The pattern was anchored and not ambiguous, and header size is bounded | Replaced with plain parsing. A test sends 30,000 spaces and expects a quick answer |
+| Unvalidated dynamic method call (`VIEWS[view]()`) | Real but minor: `#__proto__` in the address bar made the page fail to draw | Only views the object really owns are accepted, from the address bar and from saved settings |
+| DOM text reinterpreted as HTML (the download helper) | False positive: the link's address is always a `blob:` URL from `URL.createObjectURL`, used with the `download` attribute, so no HTML is involved | None. Dismiss it as a false positive |
+
+While re-running the front-end lint for this review, its undefined-name rule found a bug from the 20 December clean-up: a variable called `done` was removed because nothing read it, but `alLink` (the AniList linking tool) still incremented it, which would throw when it ran. The increment is gone too. ESLint now runs in CI (`eslint.config.mjs`), so an undefined name fails the build.

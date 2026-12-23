@@ -63,6 +63,12 @@ try:
     check("no path traversal", all(call(p)[0] == 404 for p in ("/../server.py", "/%2e%2e/server.py", "/covers/../library.json")))
     code, h, raw = call("/app.js", headers={"Accept-Encoding": "gzip"})
     check("files are compressed", h.get("Content-Encoding") == "gzip" and gzip.decompress(raw) == open(os.path.join(ROOT, "static/app.js"), "rb").read())
+    check("gzip is refused with q=0, however it is written", all(call("/app.js", headers={"Accept-Encoding": v})[1].get("Content-Encoding") is None for v in ("gzip;q=0", "gzip; q=0.0", "br, gzip;q=0.000 , deflate")))
+    check("gzip is still used with a real q value", all(call("/app.js", headers={"Accept-Encoding": v})[1].get("Content-Encoding") == "gzip" for v in ("gzip;q=0.5", "deflate, gzip;q=1", "gzip;q=junk")))
+    t_long = time.time()
+    code_long = call("/app.js", headers={"Accept-Encoding": "gzip;q=0" + " " * 30000})[0]
+    check("a very long Accept-Encoding header is answered quickly", code_long == 200 and time.time() - t_long < 2)
+    check("a cover name must match whole, newline included", all(call(p, mv=False)[0] == 404 for p in ("/covers/0123456789abcdef.jpg%0A", "/covers/0123456789abcdef.jpg%0d%0a", "/covers/%0A0123456789abcdef.jpg")))
     check("unchanged file answers 304", call("/app.js", headers={"If-None-Match": h.get("ETag", "-")})[0] == 304)
     check("settings merge", js("/api/settings/merge", {"set": {"a": 1}, "del": []}, "POST")[0] == 200 and js("/api/settings/merge", {"set": {"b": 2}, "del": []}, "POST")[1]["settings"] == {"a": 1, "b": 2})
     cap = {"id": "t1", "x": "guess", "d": "2026-01-01"}
@@ -139,6 +145,7 @@ print(all(w in text for w in ("backup failed", "Untouched", "Goals", "This week"
     js("/api/snapshot", {"name": done["undo"], "apply": True}, "POST")
     check("restore can be undone", "After" in [x["title"] for x in js("/api/entries")[1]])
     check("snapshot names are checked", call("/api/snapshot", {"name": "../library.json"}, "POST")[0] == 400)
+    check("a snapshot name must match whole, newline included", all(call("/api/snapshot", {"name": n}, "POST")[0] == 400 for n in ("library-2026-01-01.json\n", "\nlibrary-2026-01-01.json", "library-2026-01-01.json/../../library.json")))
     stop()
     probe = """
 import datetime, json, server as m
@@ -157,6 +164,43 @@ m.record_trend("2026-03-01"); print(len(m._json_or(m.TRENDS_FILE, {})))
     check("release alert, signed buttons, trends", r.stdout.split() == ["True", "409", "200", "ch10", "409", "1"])
     if r.stdout.split()[-1:] != ["1"]:
         print(r.stderr[-600:])
+    probe_net = """
+import json, server as m
+out = {}
+gai = lambda ip: (lambda h, p, **k: [(2, 1, 6, "", (ip, p))])
+cases = {"loopback": "127.0.0.1", "private": "10.0.0.5", "tailscale": "100.76.216.96", "link_local": "169.254.169.254", "public": "93.184.216.34"}
+for k, ip in cases.items():
+    m.socket.getaddrinfo = gai(ip)
+    out[k] = m.host_public("https://anilist.co/x")
+m.socket.getaddrinfo = lambda h, p, **kw: [(2, 1, 6, "", ("93.184.216.34", p)), (2, 1, 6, "", ("10.0.0.5", p))]
+out["mixed"] = m.host_public("https://anilist.co/x")
+def boom(*a, **k):
+    raise OSError("no dns")
+m.socket.getaddrinfo = boom
+out["no_dns"] = m.host_public("https://anilist.co/x")
+m.socket.getaddrinfo = gai("127.0.0.1")
+for key, url in (("fetch_private", "https://anilist.co/x"), ("fetch_other", "https://evil.example/x")):
+    try:
+        m.fetch(url)
+        out[key] = "fetched"
+    except ValueError as e:
+        out[key] = str(e)
+out["host_ok"] = [m.host_ok(u) for u in ("https://anilist.co/a", "https://graphql.anilist.co/a", "http://anilist.co/a", "https://evilanilist.co/a", "https://anilist.co.evil.example/a", "https://anilist.co@evil.example/a")]
+out["hdr"] = m._hdr("text/plain\\r\\nX-Evil: 1\\nSet-Cookie: a=b")
+print(json.dumps(out))
+"""
+    d6 = tempfile.mkdtemp(prefix="mv-test-")
+    r = subprocess.run([sys.executable, "-c", probe_net], cwd=ROOT, env={**os.environ, "DATA": d6}, capture_output=True, text=True, timeout=30)
+    shutil.rmtree(d6, ignore_errors=True)
+    try:
+        net = json.loads(r.stdout)
+    except ValueError:
+        net = {}
+        print(r.stderr[-600:])
+    check("outbound requests need a public address", net.get("public") is True and not any(net.get(k) for k in ("loopback", "private", "tailscale", "link_local", "mixed", "no_dns")))
+    check("a fetch to an allowed name that resolves inside is refused", net.get("fetch_private") == "host does not resolve to a public address" and net.get("fetch_other") == "host not allowed")
+    check("the host allow-list matches whole names only", net.get("host_ok") == [True, True, False, False, False, False])
+    check("header values lose any line break", net.get("hdr") == "text/plainX-Evil: 1Set-Cookie: a=b")
     probe = """
 import json, server as m
 def run(text, step):
