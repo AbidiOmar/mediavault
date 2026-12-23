@@ -755,8 +755,7 @@ document.addEventListener('keydown',ev=>{
   else if(ev.key==='Escape'&&$('#navSheet').classList.contains('open')){closeNavSheet()}
 });
 /* a name from the address bar or from storage is only a view if VIEWS has it itself: '__proto__' and 'constructor' are not */
-function viewMap(){return new Map(Object.entries(VIEWS))}   /* a Map, not a property lookup, so no name from outside can reach anything but a real view */
-function isView(v){return typeof viewMap().get(v)==='function'}
+function isView(v){return Object.keys(VIEWS).includes(v)}   /* a name from the address bar or from storage is only a view if VIEWS has it as its own key */
 function route(){
   let h=location.hash.slice(1);
   if(h==='add'){try{window.history.replaceState(null,'',location.pathname)}catch(e){}h='overview';setTimeout(()=>openAdd(),0)}  /* the home-screen "Add title" shortcut */
@@ -766,7 +765,7 @@ function route(){
   xSE='';xSAll=false;colArr=false;colPage=0;detId=null;if(h.indexOf('t/')===0){detId=decodeURIComponent(h.slice(2));h='title'}
   else if(h.indexOf('c/')===0){colId=decodeURIComponent(h.slice(2));colFrom=colId;h='collection'}
   if(h!=='collection'&&h!=='title'&&h!=='library')colFrom='';
-  view=isView(h)?h:'overview';render();
+  view=Object.keys(VIEWS).find(n=>n===h)||'overview';render();   /* the name is picked from our own list, never used as it arrived: '__proto__' and 'constructor' are not in it */
   if(xBack&&view===xBack.view){const y=xBack.y;xBack=null;requestAnimationFrame(()=>window.scrollTo(0,y))}else{if(view!=='title')xBack=null;if(view==='collection'||view==='collections')window.scrollTo(0,0)}
   if(view==='title')window.scrollTo(0,0);
   if(view==='insights'||view==='overview')histRefresh(false);
@@ -778,7 +777,7 @@ function render(){
   {const mm=document.querySelector('[data-navmore]');if(mm){if(NAV_MAIN.includes(navOf(view)))mm.removeAttribute('aria-current');else mm.setAttribute('aria-current','page')}}
   {const inf=new Map(Object.entries(INFO)).get(view)||['',''],te=view==='title'?live(detId):null;$('#title').textContent=te?te.title:view==='collection'?colTitle():inf[0];$('#sub').textContent=view==='title'?(te?[te.type,te.status].join(' · '):'This title is not in your library.'):typeof inf[1]==='function'?inf[1]():inf[1]}
   if(view!=='log'&&view!=='library'){selMode=false;sel.clear()}
-  $('#view').innerHTML=(viewMap().get(view)||VIEWS.overview)();xAfter();
+  $('#view').innerHTML=(VIEWS[view]||VIEWS.overview)();xAfter();
   if(view==='log')fillLog();if(view==='library'){if(libMode()==='hall')fillRoom();else fillLib()}if(view==='discover')fillDiscover();if(view==='upcoming')fillUpcoming();if(view==='franchises')fillFranchises();if(view==='map')fillMap();if(view==='import')fillImp();if(view==='collection')fillCollection();if(view==='backup')offsiteStatus();refreshTagList();
   if(view!=='log'&&view!=='library')paintSel();
   themeLabel();
