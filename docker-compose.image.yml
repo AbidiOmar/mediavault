@@ -1,0 +1,78 @@
+# MediaVault from the prebuilt image (no clone, no build). Quick start:
+#   mkdir data && curl -fsSL https://raw.githubusercontent.com/AbidiOmar/mediavault/main/.env.example -o .env
+#   docker compose -f docker-compose.image.yml up -d
+# Same settings as docker-compose.yml, which builds from source. To update: docker compose -f docker-compose.image.yml pull
+services:
+  mediavault:
+    image: ghcr.io/abidiomar/mediavault:${MV_VERSION:-latest}
+    container_name: mediavault
+    restart: unless-stopped
+    # Runs as this user. If ./data is owned by someone else, set MV_UID and MV_GID in .env (see .env.example).
+    user: "${MV_UID:-1000}:${MV_GID:-1000}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    init: true
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+    ports:
+      # Loopback only. There is no login: see SECURITY.md before changing MV_BIND.
+      - "${MV_BIND:-127.0.0.1}:${MV_PORT:-8095}:8000"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/health', headers={'X-MV': '1'}), timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    environment:
+      TMDB_KEY: "${TMDB_KEY:-}"
+      RAWG_KEY: "${RAWG_KEY:-}"
+      IGDB_ID: "${IGDB_ID:-}"
+      IGDB_SECRET: "${IGDB_SECRET:-}"
+      NTFY_URL: "${NTFY_URL:-}"
+      NTFY_TOPIC: "${NTFY_TOPIC:-mediavault}"
+      NTFY_TOKEN: "${NTFY_TOKEN:-}"
+      NTFY_CLICK: "${NTFY_CLICK:-}"
+      OLLAMA_URL: "${OLLAMA_URL:-}"
+      CHAT_MODEL: "${CHAT_MODEL:-}"
+      EMBED_NUM_GPU: "${EMBED_NUM_GPU:-}"
+      ASSISTANT_NAME: "${ASSISTANT_NAME:-Archivist}"
+      # Host names the API answers to (a guard against DNS rebinding). Add the name you reach it by, for example
+      # "media.example.ts.net". 127.0.0.1 must stay: the healthcheck uses it.
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-localhost,127.0.0.1,mediavault}"
+      ALLOWED_TS_USERS: "${ALLOWED_TS_USERS:-}"
+      TZ: "${TZ:-}"
+
+  ntfy:
+    profiles: ["ntfy"]
+    image: binwiederhier/ntfy:v2
+    container_name: ntfy
+    command: serve
+    restart: unless-stopped
+    user: "${MV_UID:-1000}:${MV_GID:-1000}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    init: true
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+    ports:
+      - "127.0.0.1:8096:80"
+    volumes:
+      - ./ntfy:/var/cache/ntfy
+    environment:
+      NTFY_BASE_URL: "${NTFY_BASE_URL:-http://localhost:8096}"
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: 24h
+      NTFY_AUTH_FILE: /var/cache/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all             # create a user and token first, see the README
+      NTFY_BEHIND_PROXY: "true"
+      # Only for instant delivery to iOS: uncomment it. Android does not need it.
+      # NTFY_UPSTREAM_BASE_URL: "https://ntfy.sh"

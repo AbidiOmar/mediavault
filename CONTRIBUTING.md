@@ -22,7 +22,7 @@ The front end lives in `static/` and needs only a page reload (twice: the first 
 ## Tests
 
 - Any change to `server.py` needs a check in `tests/check.py`. The suite starts the server on a spare port with a throw-away data folder, and uses a stand-in for Ollama, so it needs no network.
-- `tests/ui_check.py` drives a real browser with Playwright and is optional.
+- `tests/ui_check.py` drives a real browser with Playwright (`pip install playwright && python -m playwright install chromium`). CI runs it too, without blocking for now.
 - Run `python3 -m pyflakes server.py tests/check.py` too; it should print nothing.
 - Lint the front end as CI does: `npm install --no-save eslint@9 globals && npx eslint static/*.js`. An undefined name is an error.
 

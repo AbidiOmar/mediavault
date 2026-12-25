@@ -1,0 +1,26 @@
+name: browser
+
+# Opens every page in a real Chromium against a throw-away server (tests/ui_check.py).
+# continue-on-error is on until this has gone green once on GitHub; then delete that line so a failure blocks.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Run the browser checks
+        run: python3 tests/ui_check.py

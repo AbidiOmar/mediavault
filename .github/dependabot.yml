@@ -1,0 +1,12 @@
+# Opens a pull request when a GitHub Action or the base image in the Dockerfile has an update.
+# The server has no Python dependencies and the front end has no npm packages, so there is nothing else to watch.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"

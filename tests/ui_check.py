@@ -32,10 +32,10 @@ try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("MV_CHROMIUM") or None)
         ctx = browser.new_context(viewport={"width": 390, "height": 800}, accept_downloads=True, service_workers="block")
-        ctx.route("**/fonts.g*/**", lambda r: r.abort())
         page, errors = ctx.new_page(), []
         page.on("pageerror", lambda e: errors.append(str(e)[:100])); page.on("dialog", lambda d: d.accept())
-        views = ["overview", "log", "library", "board", "queue", "discover", "upcoming", "insights", "recap", "taste", "rank", "extras", "settings", "server", "backup"]
+        page.on("console", lambda m: errors.append("console: " + m.text[:100]) if m.type == "error" and "Failed to load resource" not in m.text else None)
+        views = ["overview", "log", "library", "franchises", "map", "board", "queue", "discover", "upcoming", "insights", "recap", "taste", "rank", "extras", "settings", "server", "backup"]
         wide = []
         for v in views:
             page.goto(B + "/#" + v); page.wait_for_timeout(500)
@@ -58,6 +58,22 @@ try:
         page.goto(B + "/#settings"); page.wait_for_timeout(800)
         page.check("[data-notify=digest]"); page.wait_for_timeout(1500)
         check("a notification switch is saved", api("settings").get("notify", {}).get("digest") is True)
+        # the franchise hub and the relationship map, on three titles of one franchise (two linked, one not)
+        for i, (t, st, sc, lk) in enumerate([("Saga One", "Finished", 9, ["SEQUEL|e11"]), ("Saga Two", "In progress", "", ["PREQUEL|e10"]), ("Saga Three", "Planned", "", [])]):
+            api("entries/e%d" % (10 + i), {"id": "e%d" % (10 + i), "title": t, "type": "Game", "status": st, "score": sc, "franchise": "Saga", "links": lk}, "PUT")
+        page.goto(B + "/#franchises"); page.reload(); page.wait_for_selector(".fh-card")
+        check("the franchise page shows the franchise with its counts", page.locator(".fh-card").count() == 1 and "3 titles" in page.locator(".fh-card").inner_text())
+        page.click("[data-fh]"); page.wait_for_timeout(300)
+        check("a franchise card opens to its titles", page.locator(".fh-list li").count() == 3)
+        page.click("[data-mp^='f:']"); page.wait_for_selector("svg.mp-svg")
+        check("the map draws every title and at least one link", page.locator(".mp-node").count() == 3 and page.locator(".mp-edge").count() >= 1)
+        page.locator(".mp-node").first.click(); page.wait_for_timeout(500)
+        check("a map node opens its title", page.locator("#title").inner_text() in ("Saga One", "Saga Two", "Saga Three"))
+        page.goto(B + "/#t/e10"); page.wait_for_timeout(500)
+        check("a title page offers its map", page.locator("[data-mp^='e:']").count() == 1)
+        page.goto(B + "/#__proto__"); page.wait_for_timeout(500)
+        check("a made-up page name opens a real page instead of failing", len(page.locator("#view").inner_text()) > 0 and not errors)
+        for i in (10, 11, 12): api("entries/e%d" % i, method="DELETE")
         for i in range(4): api("entries/e%d" % i, method="DELETE")
         # restore a backup made from the full library
         full = {"app": "MediaVault", "entries": [{"id": "r1", "title": "Dune", "type": "Book", "status": "Finished"}, {"id": "r2", "title": "Dune", "type": "Game", "status": "Planned"}]}
