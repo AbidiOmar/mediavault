@@ -41,7 +41,7 @@ docker compose up -d --build
 Open <http://localhost:8095>. Your library is stored in `./data`.
 
 - **Linux:** if you are not user 1000, put your ids in `.env` first (`MV_UID` and `MV_GID`, from `id -u` and `id -g`), so the container can write to `./data`.
-- **Without Docker:** `DATA=./data python3 server.py` serves it on port 8000. It needs only Python's standard library. The image and the tests use Python 3.12; other versions are untested.
+- **Without Docker:** `DATA=./data python3 server.py` serves it on port 8000. It needs only Python's standard library. The image and the tests use Python 3.15; other versions are untested.
 - **Updating:** `git pull`, then `docker compose up -d --build`. Changes to the files in `static/` only need a page reload (open the app twice: the first launch fetches the update).
 
 ### Keys for the metadata providers (optional)
