@@ -3,6 +3,7 @@
 Newest first. One line each. Add a line with every change you keep.
 
 ## December 2026 (this round)
+- Tests for the routes that call outside services (`tests/providers.py`), using stand-ins for each provider and for ntfy.
 - Imports from Letterboxd (watched, ratings, diary and watchlist CSVs, merged per film) and Goodreads (library CSV, with series, shelves, review and read count). The front-end logic now has tests in `tests/js/`, run by CI.
 - Release tooling: a release workflow that tests, publishes a multi-architecture Docker image to the GitHub Container Registry and creates the GitHub release; `docker-compose.image.yml` to run the prebuilt image; Dependabot; the browser test now covers the franchise hub and the map and runs in CI (not blocking yet); `docs/RELEASING.md`; the quick start now creates `./data` itself (Docker otherwise makes it owned by root).
 - Security fixes after the first CodeQL scan (`docs/AUDIT.md`): outbound requests must resolve to public addresses, path and snapshot names are matched whole and kept inside their folder, header values cannot carry line breaks, the `Accept-Encoding` check no longer uses a regular expression, an address like `#__proto__` no longer breaks the page (the router picks the view from its own list of names), CI runs with read-only permissions. Also fixed a bug from the last clean-up (the AniList linking tool would have thrown) and added ESLint to CI.

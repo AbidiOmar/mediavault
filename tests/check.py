@@ -541,6 +541,9 @@ print(json.dumps(out))
             check("syntax of " + f, subprocess.run(["node", "--check", os.path.join(ROOT, "static", f)], capture_output=True).returncode == 0)
     else:
         print("skip  JavaScript syntax (node is not installed)")
+    prov = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "providers.py")], capture_output=True, text=True, timeout=300)
+    print(prov.stdout + prov.stderr)
+    check("network-backed routes (tests/providers.py)", prov.returncode == 0)
 finally:
     if proc and proc.poll() is None:
         stop()

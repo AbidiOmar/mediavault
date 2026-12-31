@@ -21,7 +21,7 @@ The front end lives in `static/` and needs only a page reload (twice: the first 
 
 ## Tests
 
-- Any change to `server.py` needs a check in `tests/check.py`. The suite starts the server on a spare port with a throw-away data folder, and uses a stand-in for Ollama, so it needs no network.
+- Any change to `server.py` needs a check in `tests/check.py`. The suite starts the server on a spare port with a throw-away data folder, and uses a stand-in for Ollama, so it needs no network. Routes that call outside services are checked in `tests/providers.py`, which `check.py` runs.
 - `tests/ui_check.py` drives a real browser with Playwright (`pip install playwright && python -m playwright install chromium`). CI runs it too, without blocking for now.
 - Front-end logic is tested without a browser: `for f in tests/js/*.test.js; do node $f; done`. Each file loads the real code from `static/app.js`, so it needs Node but no packages.
 - Run `python3 -m pyflakes server.py tests/check.py` too; it should print nothing.
