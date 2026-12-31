@@ -6,3 +6,6 @@ __pycache__/
 ollama/
 docker-compose.override.yml
 .DS_Store
+*.orig
+*.rej
+*.patch
