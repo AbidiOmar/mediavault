@@ -1,0 +1,17 @@
+const path = require('path');
+const fs = require('fs');
+const src = fs.readFileSync(path.join(__dirname, '..', '..', 'static') + '/app.js', 'utf8');
+const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
+const iv = src.match(/function isView\(v\)\{[^\n]*\}/)[0];
+const pick = src.match(/view=Object\.keys\(VIEWS\)\.find\(n=>n===h\)\|\|'overview';/)[0];
+const render = src.match(/\$\('#view'\)\.innerHTML=\(VIEWS\[view\]\|\|VIEWS\.overview\)\(\);/)[0];
+const VIEWS = { overview: () => 'o', library: () => 'l' };
+const route = h => new Function('VIEWS', 'h', 'let view; ' + pick + ' return view;')(VIEWS, h);
+ok(route('library') === 'library' && route('overview') === 'overview', 'real views are chosen');
+ok(['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', '__defineGetter__', 'nope', '', 'Library', ' library'].every(h => route(h) === 'overview'), 'inherited, unknown and differently cased names all become overview');
+const isView = new Function('VIEWS', iv + '; return isView;')(VIEWS);
+ok(isView('library') && !['__proto__', 'constructor', 'toString', '', undefined, null].some(v => isView(v)), 'the storage check refuses the same names');
+VIEWS.later = () => 'x'; ok(route('later') === 'later' && isView('later'), 'a view registered later is seen');
+const out = { innerHTML: '' }; new Function('VIEWS', 'view', '$', 'xAfter', render + ' ')(VIEWS, 'library', () => out, () => {});
+ok(out.innerHTML === 'l', 'rendering calls the chosen view');
+ok(!/VIEWS\[[a-z]+\]\(/.test(src.replace(render, '')), 'no other call through a variable index into VIEWS');

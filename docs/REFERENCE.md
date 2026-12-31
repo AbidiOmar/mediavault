@@ -274,7 +274,7 @@ The page is `static/index.html` plus `app.js` (one script in a closure), `style.
 | Insights, Recap | Charts and a period summary |
 | Rank | Orders titles that share a score |
 | Backup, Server, Settings | Export and import, status, interface settings |
-| Import | Imports from a spreadsheet, MyAnimeList or Playnite |
+| Import | Imports from a spreadsheet, MyAnimeList, Playnite, Letterboxd or Goodreads, with a preview before anything is saved (`docs/IMPORTING.md`) |
 | Taste, Extras | Added after the Word document; not described here yet |
 
 ### Saving

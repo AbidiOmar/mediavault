@@ -20,7 +20,7 @@ There are no accounts, no database and no build step. The server is one Python f
 - **Franchises.** A hub with one card per franchise (progress bar, average score, time logged, what to start next) and a map of how the titles are linked.
 - **Following.** Follow a title and get alerts for new seasons, chapters, release dates and "out today", on your phone through [ntfy](https://ntfy.sh), with buttons to mark progress. A "Coming up" agenda and a calendar feed (`/follow.ics`).
 - **Insights.** Charts, a recap of any period, taste summaries, a "what should I start next?" planner, and small extras such as a time capsule and a year poster.
-- **Imports and exports.** Import spreadsheets (`.xlsx`, `.csv`, `.json`), a MyAnimeList export or a Playnite library; export to Excel, CSV or JSON.
+- **Imports and exports.** Import spreadsheets (`.xlsx`, `.csv`, `.json`), a MyAnimeList export, a Playnite library, your Letterboxd history or your Goodreads library (see [docs/IMPORTING.md](docs/IMPORTING.md)); export to Excel, CSV or JSON.
 - **Safe by design.** Every save is atomic, there are daily snapshots with a preview-and-undo restore in the app, the server refuses to start on a damaged file instead of overwriting it, and there is an optional encrypted offsite backup with [restic](https://restic.net).
 - **Phone friendly.** An installable app that opens from its saved copy, queues edits made offline, and has light, dark and three skins (NieR, Signalis and Morgana inspired colour schemes).
 - **Optional local AI** (through [Ollama](https://ollama.com), nothing leaves your machine): search by meaning, "where was I?" recaps, plain-language library filters, and a chat assistant that knows your library. Off unless you turn it on.
@@ -96,6 +96,7 @@ The app keeps daily snapshots of your library in `data/backups/` and can restore
 ## Documentation
 
 - [docs/README.md](docs/README.md): the guide to the code and the day-to-day commands
+- [docs/IMPORTING.md](docs/IMPORTING.md): bringing in your history from MyAnimeList, Playnite, Letterboxd and Goodreads
 - [docs/REFERENCE.md](docs/REFERENCE.md): every file, setting, API route, provider and skin
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
 - [docs/AUDIT.md](docs/AUDIT.md): what was checked in the last code audit, and what is open

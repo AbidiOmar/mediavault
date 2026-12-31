@@ -3364,11 +3364,71 @@ function parsePlaynite(text){
   });
   return {rows:[...by.values()],dups};
 }
+
+/* ---- Letterboxd and Goodreads (CSV exports) ---- */
+function csvTable(text){
+  const t=csvRows(text),h=(t[0]||[]).map(x=>x.trim().toLowerCase());
+  return {rows:t.slice(1),has:k=>h.indexOf(k.toLowerCase())>=0,get:(r,k)=>{const i=h.indexOf(k.toLowerCase());return i>=0?(r[i]||'').trim():''}};
+}
+const lbScore=v=>{const n=parseFloat(v);return n>0&&n<=5?Math.round(n*20)/10:null};   /* half stars, 0.5 to 5, become 1 to 10 */
+function parseLetterboxd(text,fname){
+  const T=csvTable(text);
+  if(!T.has('name')||!T.has('letterboxd uri'))throw Error('Not a Letterboxd export (the Name and Letterboxd URI columns are missing).');
+  const kind=/watchlist/i.test(fname||'')?'watchlist':T.has('watched date')?'diary':T.has('rating')?'ratings':'watched';
+  const rows=[];
+  T.rows.forEach(r=>{
+    const title=T.get(r,'Name');if(!title)return;
+    rows.push({title,year:parseInt(T.get(r,'Year'),10)||0,score:lbScore(T.get(r,'Rating')),watched:impDate(T.get(r,'Watched Date')),
+      tags:T.get(r,'Tags').split(',').map(x=>x.trim()).filter(Boolean)});
+  });
+  return {kind,rows};
+}
+/* One film appears in several of the files (watched, ratings, diary, watchlist): put them together, keyed by name and year. */
+function mergeLetterboxd(parts){
+  const by=new Map();
+  parts.forEach(p=>p.rows.forEach(r=>{
+    const k=normT(r.title)+'|'+r.year;let x=by.get(k);
+    if(!x){x={src:'letterboxd',kind:'movie',title:r.title,year:r.year,watched:false,listed:false,rated:null,logged:null,loggedOn:'',finished:'',views:0,tags:[]};by.set(k,x)}
+    if(p.kind==='watchlist'){x.listed=true;return}
+    x.watched=true;
+    if(p.kind==='ratings'&&r.score!=null)x.rated=r.score;                       /* the current rating */
+    if(p.kind==='diary'){
+      x.views++;if(r.watched>x.finished)x.finished=r.watched;
+      if(r.score!=null&&r.watched>=x.loggedOn){x.logged=r.score;x.loggedOn=r.watched}   /* the newest rating in the diary, used when there is no ratings file */
+      x.tags=[...new Set([...x.tags,...r.tags])];
+    }
+  }));
+  return [...by.values()].map(x=>({src:'letterboxd',kind:'movie',title:x.title,year:x.year,rawStatus:x.watched?'watched':'watchlist',status:x.watched?'Finished':x.listed?'Planned':'',
+    score:x.rated!=null?x.rated:x.logged,finished:x.finished,repeats:Math.max(0,x.views-1),tags:x.tags}));
+}
+const GR_ST={'read':'Finished','currently-reading':'In progress','to-read':'Planned','dnf':'DNF','did-not-finish':'DNF','abandoned':'DNF','dropped':'DNF','on-hold':'On hold','paused':'On hold'};
+const grDate=v=>{const m=/^(\d{4})[\/-](\d{2})[\/-](\d{2})$/.exec((v||'').trim());return m&&realDay(+m[1],+m[2],+m[3])?`${m[1]}-${m[2]}-${m[3]}`:''};
+const grText=v=>String(v||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;|&apos;/g,"'").replace(/&amp;/g,'&').trim();
+function parseGoodreads(text){
+  const T=csvTable(text);
+  if(!T.has('title')||!T.has('exclusive shelf'))throw Error('Not a Goodreads export (the Title and Exclusive Shelf columns are missing).');
+  const rows=[],plain=['read','to-read','currently-reading'];
+  T.rows.forEach(r=>{
+    let title=T.get(r,'Title'),series='';if(!title)return;
+    const m=/^(.*?)\s*\(([^()]+?),\s*#\s*[\d.]+(?:\s*-\s*[\d.]+)?\)\s*$/.exec(title);   /* "Dune (Dune Chronicles, #1)" is the book Dune in the series Dune Chronicles */
+    if(m&&m[1].trim()){title=m[1].trim();series=m[2].trim()}
+    const raw=T.get(r,'Exclusive Shelf').toLowerCase(),stars=parseInt(T.get(r,'My Rating'),10)||0,author=T.get(r,'Author'),review=grText(T.get(r,'My Review'));
+    rows.push({src:'goodreads',kind:'book',title,series,rawStatus:raw,status:GR_ST[raw]||'',score:stars>0&&stars<=5?stars*2:null,pages:parseInt(T.get(r,'Number of Pages'),10)||0,
+      finished:grDate(T.get(r,'Date Read')),tags:T.get(r,'Bookshelves').split(',').map(x=>x.trim()).filter(x=>x&&!plain.includes(x.toLowerCase())),
+      notes:[author&&`by ${author}`,review].filter(Boolean).join('\n\n'),times:Math.max(0,(parseInt(T.get(r,'Read Count'),10)||0)-1)});
+  });
+  return rows;
+}
+function impFilmWant(r){return {want:{status:r.status,score:r.score,progress:'',finished:r.status==='Finished'?r.finished:'',repeats:r.repeats||0,tags:r.tags},notes:[]}}
+function impBookWant(r){
+  const done=r.status==='Finished'||r.status==='DNF';
+  return {want:{status:r.status,score:r.score,progress:(r.status==='Finished'||r.status==='Planned')&&r.pages>0?`${r.pages} pages`:'',finished:done?r.finished:'',franchise:r.series,repeats:r.times||0,notes:r.notes,tags:r.tags},notes:[]};
+}
 const hoursTxt=s=>{const h=s/3600;return `${Math.round(h*10)/10}h`};
 const PN_OUTLIER_H=500;
 
 /* ---- matching and planning (pure: no DOM, no network) ---- */
-const impClass=e=>e.type==='Anime'?'anime':MANGAISH.includes(e.type)?'manga':e.type==='Game'?'game':'';
+const impClass=e=>e.type==='Anime'?'anime':MANGAISH.includes(e.type)?'manga':e.type==='Game'?'game':e.type==='Movie'?'movie':e.type==='Book'?'book':'';
 function impIndex(list){
   const byId=new Map(),byT=new Map();
   list.forEach(e=>{
@@ -3447,6 +3507,18 @@ function impBuild(rows,nodes,list,o){
         if(c.length===1){hit=c[0];how='same title'}else if(c.length>1){item.action='skip';item.notes.push(`matches ${c.length} titles in your library, skipped`);plan.push(item);return}
       }
       if(hit){if(used.has(hit.id)){item.action='skip';item.notes.push(`same library title as an earlier row (${hit.title})`);plan.push(item);return}item.target=hit;item.how=how}
+    }else if(r.src==='letterboxd'||r.src==='goodreads'){
+      const film=r.src==='letterboxd',w=film?impFilmWant(r):impBookWant(r);want=w.want;item.notes.push(...w.notes);item.type=film?'Movie':'Book';
+      if(!r.status){item.action='skip';item.notes.push(`unknown shelf “${r.rawStatus}”`);plan.push(item);return}
+      const nk=normT(r.title),exact=nk?(ix.byT.get((film?'movie:':'book:')+nk)||[]):[];
+      if(exact.length===1){
+        if(used.has(exact[0].id)){item.action='skip';item.notes.push(`same library title as an earlier row (${exact[0].title})`);plan.push(item);return}
+        item.target=exact[0];item.how='same title';
+      }else if(exact.length>1){item.action='skip';item.notes.push(`matches ${exact.length} titles in your library, skipped`);plan.push(item);return}
+      else{
+        const near=nk.length>=6?list.filter(e=>e.type===item.type&&(()=>{const t=normT(e.title);return t.length>=6&&(t.includes(nk)||nk.includes(t))})()):[];
+        if(near.length===1)item.maybe=near[0];
+      }
     }else{
       const w=impPnWant(r,o);want=w.want;item.notes.push(...w.notes);item.type='Game';
       if(!w.st){item.action='skip';item.notes.push(r.status==='Not Played'?'not played (owned only)':`unknown status “${r.rawStatus}”`);plan.push(item);return}
@@ -3479,6 +3551,7 @@ function impEntryFrom(p){
     return norm({title:p.title,type:p.type,status:w.status,score:w.score==null?'':w.score,progress:w.progress,started:w.started,finished:w.finished,repeats:w.repeats,notes:w.notes,tags:w.tags,
       genres:n?n.genres:[],src:n?'anilist':'',srcId:n?n.id:'',cover:''});
   }
+  if(r.src==='letterboxd'||r.src==='goodreads')return norm({title:p.title,type:p.type,status:w.status,score:w.score==null?'':w.score,progress:w.progress||'',finished:w.finished||'',repeats:w.repeats||0,franchise:w.franchise||'',notes:w.notes||'',tags:w.tags||[]});
   return norm({title:p.title,type:'Game',status:w.status,score:w.score==null?'':w.score,progress:w.progress,franchise:w.franchise,platform:w.platform,genres:w.genres,tags:w.tags});
 }
 
@@ -3505,6 +3578,9 @@ async function impSniff(f){
   const head=await impText(f).then(t=>t.slice(0,4000)).catch(()=>'');
   if(/<myanimelist/i.test(head))return 'mal';
   if(/\.csv$/i.test(f.name)&&/Completion Status/.test(head)&&/Time Played/.test(head))return 'playnite';
+  if(/\.csv$/i.test(f.name)&&/letterboxd uri/i.test(head)&&/(^|,)"?name"?(,|$)/im.test(head.split('\n')[0]))return 'letterboxd';
+  if(/\.csv$/i.test(f.name)&&/exclusive shelf/i.test(head)&&/book id/i.test(head))return 'goodreads';
+  if(/\.zip$/i.test(f.name))return 'zip';
   return '';
 }
 async function importFiles(files){
@@ -3513,14 +3589,22 @@ async function importFiles(files){
   if(other.length&&!$('#impMsg'))toast('Spreadsheets and JSON backups are imported from the Backup page.');
   else for(const [f] of other)await importFile(f);   /* spreadsheets, JSON backups: the existing importer */
   if(!mine.length)return;
+  if(mine.some(([,k])=>k==='zip')){toast('Unzip that export first, then choose the CSV files inside it (Letterboxd: watched, ratings, diary and watchlist together).');return}
   if(demo){toast('Add your first title before importing, so the example data is not mixed in.');return}
   imp.files=[];imp.rows=[];imp.notes=[];imp.checked=new Set();imp.filter='all';imp.limit=300;imp.lookup='idle';imp.lookMsg='';
+  const lb=[];
   for(const [f,k] of mine){
     try{
       const text=await impText(f);
-      if(k==='mal'){const r=parseMal(text);imp.rows.push(...r);imp.files.push(`${f.name}: ${r.length} ${r.length&&r[0].kind==='manga'?'manga':'anime'}`)}
+      if(k==='letterboxd'){const p=parseLetterboxd(text,f.name);lb.push(p);imp.files.push(`${f.name}: ${p.rows.length} film${p.rows.length===1?'':'s'} (${p.kind})`)}
+      else if(k==='goodreads'){const r=parseGoodreads(text);imp.rows.push(...r);imp.files.push(`${f.name}: ${r.length} book${r.length===1?'':'s'}`)}
+      else if(k==='mal'){const r=parseMal(text);imp.rows.push(...r);imp.files.push(`${f.name}: ${r.length} ${r.length&&r[0].kind==='manga'?'manga':'anime'}`)}
       else{const p=parsePlaynite(text);imp.rows.push(...p.rows);imp.files.push(`${f.name}: ${p.rows.length} games${p.dups?` (${p.dups} duplicate${p.dups===1?'':'s'} merged)`:''}`)}
     }catch(err){imp.notes.push(`${f.name}: ${err.message||'could not be read'}`)}
+  }
+  if(lb.length){
+    imp.rows.push(...mergeLetterboxd(lb));
+    if(!lb.some(x=>x.kind==='ratings'||x.kind==='diary'))imp.notes.push('Letterboxd: without ratings.csv or diary.csv there are no scores or watch dates. Choose them together with the others to bring them in.');
   }
   if(!imp.rows.length){toast(imp.notes[0]||'Nothing to import in those files.');return}
   imp.plan=[];goTo('import');impLookup().then(()=>{impReplan();if(view==='import')fillImp()});
@@ -3546,7 +3630,7 @@ function fillImp(){
   const box=$('#impBody');if(!box)return;
   const o=imp.opts;
   if(!imp.rows.length){
-    box.innerHTML=`<div class="panel"><h3>Import</h3><p class="muted" style="margin:0 0 10px">Choose or drop a MyAnimeList export (.xml or .xml.gz, anime and manga together), a Playnite CSV from Library Exporter Advanced, or one of the file types the Backup page already accepts. You see a preview first and nothing is saved until you apply it.</p><div class="tools"><label class="btn primary" for="imp" style="cursor:pointer">Choose files</label><input id="imp" type="file" accept=".xlsx,.xls,.csv,.json,.xml,.gz" multiple hidden></div></div>`;return;
+    box.innerHTML=`<div class="panel"><h3>Import</h3><p class="muted" style="margin:0 0 10px">Choose or drop a MyAnimeList export (.xml or .xml.gz, anime and manga together), a Playnite CSV from Library Exporter Advanced, Letterboxd CSVs (watched, ratings, diary and watchlist: unzip the export, then choose the files together), a Goodreads library CSV, or one of the file types the Backup page already accepts. You see a preview first and nothing is saved until you apply it.</p><div class="tools"><label class="btn primary" for="imp" style="cursor:pointer">Choose files</label><input id="imp" type="file" accept=".xlsx,.xls,.csv,.json,.xml,.gz" multiple hidden></div></div>`;return;
   }
   const hasPn=imp.rows.some(r=>r.src==='playnite'),hasMal=imp.rows.some(r=>r.src==='mal');
   const busy=imp.lookup==='busy',nNP=imp.rows.filter(r=>r.src==='playnite'&&r.status==='Not Played').length,nPl=imp.rows.filter(r=>r.src==='playnite'&&r.status==='Played').length;

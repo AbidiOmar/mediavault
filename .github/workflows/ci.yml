@@ -29,5 +29,8 @@ jobs:
       - name: Check the JavaScript parses
         run: |
           for f in static/app.js static/sw.js static/shell.js static/theme.js; do node --check "$f"; done
+      - name: Run the front-end tests
+        run: |
+          for f in tests/js/*.test.js; do node "$f" || exit 1; done
       - name: Run the server checks
         run: python3 tests/check.py
